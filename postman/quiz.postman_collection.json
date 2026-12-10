@@ -1,0 +1,282 @@
+{
+  "info": {
+    "name": "Quiz em Tempo Real - REST",
+    "description": "Execute cada pasta separadamente no Collection Runner. Cada fluxo cria sua própria sala e usa variáveis da collection para token, código e IDs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Preparar jogo",
+      "description": "Login, criação de sala, cadastro de duas questões e consulta. Pronto para continuar o jogo via WebSocket.",
+      "item": [
+        {
+          "name": "Login professor",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\"username\":\"{{adminUsername}}\",\"password\":\"{{adminPassword}}\"}"},
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Login retorna 200', () => pm.response.to.have.status(200));",
+            "const quizPayload = pm.response.json();",
+            "pm.test('Token de sessão presente', () => pm.expect(quizPayload.token).to.be.a('string').and.not.empty);",
+            "pm.collectionVariables.set('token', quizPayload.token);"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Criar sala",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+            "url": "{{baseUrl}}/rooms"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Sala criada', () => pm.response.to.have.status(201));",
+            "const quizPayload = pm.response.json();",
+            "pm.test('Código tem seis caracteres', () => pm.expect(quizPayload.code).to.match(/^[A-Z0-9]{6}$/));",
+            "pm.test('Sala inicia no lobby', () => pm.expect(quizPayload.phase).to.eql('lobby'));",
+            "pm.collectionVariables.set('roomCode', quizPayload.code);"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Cadastrar questão 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"},
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {"mode": "raw", "raw": "{\"enunciado\":\"Quanto é 2 + 2?\",\"opcoes\":[\"1\",\"2\",\"4\",\"5\"],\"indice_correto\":2,\"tempo_limite\":30}"},
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Questão 1 criada', () => pm.response.to.have.status(201));",
+            "const quizPayload = pm.response.json();",
+            "pm.test('Questão tem quatro opções', () => pm.expect(quizPayload.opcoes).to.have.lengthOf(4));",
+            "pm.collectionVariables.set('questionId1', quizPayload.id);"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Cadastrar questão 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"},
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {"mode": "raw", "raw": "{\"enunciado\":\"Qual é a capital do Brasil?\",\"opcoes\":[\"Rio de Janeiro\",\"Brasília\",\"São Paulo\",\"Salvador\"],\"indice_correto\":1,\"tempo_limite\":30}"},
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Questão 2 criada', () => pm.response.to.have.status(201));",
+            "const quizPayload = pm.response.json();",
+            "pm.test('Questões têm IDs diferentes', () => pm.expect(quizPayload.id).not.to.eql(pm.collectionVariables.get('questionId1')));",
+            "pm.collectionVariables.set('questionId2', quizPayload.id);"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Listar questões",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Lista retorna 200', () => pm.response.to.have.status(200));",
+            "const quizPayload = pm.response.json();",
+            "pm.test('As duas questões estão cadastradas', () => {",
+            "  pm.expect(quizPayload.map(q => q.id)).to.include.members([pm.collectionVariables.get('questionId1'), pm.collectionVariables.get('questionId2')]);",
+            "  pm.expect(quizPayload).to.have.lengthOf(2);",
+            "});"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Consultar sala",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+            "url": "{{baseUrl}}/rooms/{{roomCode}}"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Consulta retorna 200', () => pm.response.to.have.status(200));",
+            "const quizPayload = pm.response.json();",
+            "pm.test('Sala pronta no lobby', () => { pm.expect(quizPayload.code).to.eql(pm.collectionVariables.get('roomCode')); pm.expect(quizPayload.phase).to.eql('lobby'); pm.expect(quizPayload.question_count).to.eql(2); });"
+          ], "type": "text/javascript"}}]
+        }
+      ]
+    },
+    {
+      "name": "02 - CRUD de questoes",
+      "description": "Fluxo independente que cria e exclui uma questão antes da partida.",
+      "item": [
+        {
+          "name": "Login professor",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\"username\":\"{{adminUsername}}\",\"password\":\"{{adminPassword}}\"}"},
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Login retorna 200', () => pm.response.to.have.status(200));",
+            "pm.collectionVariables.set('token', pm.response.json().token);"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Criar sala para CRUD",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+            "url": "{{baseUrl}}/rooms"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Sala criada', () => pm.response.to.have.status(201));",
+            "pm.collectionVariables.set('roomCode', pm.response.json().code);"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Adicionar questão temporária",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"},
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {"mode": "raw", "raw": "{\"enunciado\":\"Questão temporária\",\"opcoes\":[\"A\",\"B\",\"C\",\"D\"],\"indice_correto\":0,\"tempo_limite\":15}"},
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Questão criada', () => pm.response.to.have.status(201));",
+            "pm.collectionVariables.set('temporaryQuestionId', pm.response.json().id);"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Editar questão com cinco alternativas",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"},
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {"mode": "raw", "raw": "{\"enunciado\":\"Texto longo\\n\\n**Qual é a opção correta?**\",\"opcoes\":[\"A\",\"B\",\"C\",\"D\",\"E\"],\"indice_correto\":4,\"tempo_limite\":90}"},
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions/{{temporaryQuestionId}}"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Edição retorna 200', () => pm.response.to.have.status(200));",
+            "pm.test('Questão tem cinco alternativas e gabarito E', () => { const question = pm.response.json(); pm.expect(question.opcoes).to.have.lengthOf(5); pm.expect(question.indice_correto).to.eql(4); pm.expect(question.id).to.eql(pm.collectionVariables.get('temporaryQuestionId')); });"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Excluir questão temporária",
+          "request": {
+            "method": "DELETE",
+            "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions/{{temporaryQuestionId}}"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Exclusão retorna 204', () => pm.response.to.have.status(204));"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Confirmar lista vazia",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Lista retorna 200', () => pm.response.to.have.status(200));",
+            "pm.test('Questão foi removida', () => pm.expect(pm.response.json()).to.eql([]));"
+          ], "type": "text/javascript"}}]
+        }
+      ]
+    },
+    {
+      "name": "03 - Validacoes REST",
+      "description": "Fluxo independente para credenciais, autorização, payload inválido e sala inexistente.",
+      "item": [
+        {
+          "name": "Login com senha incorreta",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\"username\":\"{{adminUsername}}\",\"password\":\"senha-incorreta\"}"},
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Credenciais incorretas retornam 401', () => pm.response.to.have.status(401));"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Criar sala sem token",
+          "request": {"method": "POST", "url": "{{baseUrl}}/rooms"},
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Rota protegida retorna 401', () => pm.response.to.have.status(401));"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Login válido",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\"username\":\"{{adminUsername}}\",\"password\":\"{{adminPassword}}\"}"},
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Login válido retorna 200', () => pm.response.to.have.status(200));",
+            "pm.collectionVariables.set('token', pm.response.json().token);"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Criar sala para validação",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+            "url": "{{baseUrl}}/rooms"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Sala criada', () => pm.response.to.have.status(201));",
+            "pm.collectionVariables.set('roomCode', pm.response.json().code);"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Questão com menos de quatro alternativas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{token}}"},
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {"mode": "raw", "raw": "{\"enunciado\":\"Inválida\",\"opcoes\":[\"A\"],\"indice_correto\":0,\"tempo_limite\":15}"},
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Schema inválido retorna 422', () => pm.response.to.have.status(422));"
+          ], "type": "text/javascript"}}]
+        },
+        {
+          "name": "Consultar sala inexistente",
+          "request": {
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{token}}"}],
+            "url": "{{baseUrl}}/rooms/INVALID"
+          },
+          "event": [{"listen": "test", "script": {"exec": [
+            "pm.test('Sala inexistente retorna 404', () => pm.response.to.have.status(404));"
+          ], "type": "text/javascript"}}]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {"key": "baseUrl", "value": "http://127.0.0.1:8000"},
+    {"key": "adminUsername", "value": "admin"},
+    {"key": "adminPassword", "value": "1234"},
+    {"key": "token", "value": ""},
+    {"key": "roomCode", "value": ""},
+    {"key": "questionId1", "value": ""},
+    {"key": "questionId2", "value": ""},
+    {"key": "temporaryQuestionId", "value": ""}
+  ]
+}

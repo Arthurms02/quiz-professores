@@ -1,0 +1,233 @@
+{
+  "info": {
+    "name": "Quiz em Tempo Real - 01 - Preparar jogo",
+    "description": "Fluxo independente: 01 - Preparar jogo. Execute a collection inteira no Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Preparar jogo",
+      "description": "Login, criação de sala, cadastro de duas questões e consulta. Pronto para continuar o jogo via WebSocket.",
+      "item": [
+        {
+          "name": "Login professor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"{{adminUsername}}\",\"password\":\"{{adminPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login retorna 200', () => pm.response.to.have.status(200));",
+                  "const quizPayload = pm.response.json();",
+                  "pm.test('Token de sessão presente', () => pm.expect(quizPayload.token).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('token', quizPayload.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar sala",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/rooms"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Sala criada', () => pm.response.to.have.status(201));",
+                  "const quizPayload = pm.response.json();",
+                  "pm.test('Código tem seis caracteres', () => pm.expect(quizPayload.code).to.match(/^[A-Z0-9]{6}$/));",
+                  "pm.test('Sala inicia no lobby', () => pm.expect(quizPayload.phase).to.eql('lobby'));",
+                  "pm.collectionVariables.set('roomCode', quizPayload.code);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cadastrar questão 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"enunciado\":\"Quanto é 2 + 2?\",\"opcoes\":[\"1\",\"2\",\"4\",\"5\"],\"indice_correto\":2,\"tempo_limite\":30}"
+            },
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Questão 1 criada', () => pm.response.to.have.status(201));",
+                  "const quizPayload = pm.response.json();",
+                  "pm.test('Questão tem quatro opções', () => pm.expect(quizPayload.opcoes).to.have.lengthOf(4));",
+                  "pm.collectionVariables.set('questionId1', quizPayload.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cadastrar questão 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"enunciado\":\"Qual é a capital do Brasil?\",\"opcoes\":[\"Rio de Janeiro\",\"Brasília\",\"São Paulo\",\"Salvador\"],\"indice_correto\":1,\"tempo_limite\":30}"
+            },
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Questão 2 criada', () => pm.response.to.have.status(201));",
+                  "const quizPayload = pm.response.json();",
+                  "pm.test('Questões têm IDs diferentes', () => pm.expect(quizPayload.id).not.to.eql(pm.collectionVariables.get('questionId1')));",
+                  "pm.collectionVariables.set('questionId2', quizPayload.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar questões",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/rooms/{{roomCode}}/questions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Lista retorna 200', () => pm.response.to.have.status(200));",
+                  "const quizPayload = pm.response.json();",
+                  "pm.test('As duas questões estão cadastradas', () => {",
+                  "  pm.expect(quizPayload.map(q => q.id)).to.include.members([pm.collectionVariables.get('questionId1'), pm.collectionVariables.get('questionId2')]);",
+                  "  pm.expect(quizPayload).to.have.lengthOf(2);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar sala",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/rooms/{{roomCode}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Consulta retorna 200', () => pm.response.to.have.status(200));",
+                  "const quizPayload = pm.response.json();",
+                  "pm.test('Sala pronta no lobby', () => { pm.expect(quizPayload.code).to.eql(pm.collectionVariables.get('roomCode')); pm.expect(quizPayload.phase).to.eql('lobby'); pm.expect(quizPayload.question_count).to.eql(2); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "adminUsername",
+      "value": "admin"
+    },
+    {
+      "key": "adminPassword",
+      "value": "1234"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "roomCode",
+      "value": ""
+    },
+    {
+      "key": "questionId1",
+      "value": ""
+    },
+    {
+      "key": "questionId2",
+      "value": ""
+    },
+    {
+      "key": "temporaryQuestionId",
+      "value": ""
+    }
+  ]
+}

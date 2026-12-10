@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html { scroll-behavior: smooth; }
+body { background: #fbfaf6; color: #202747; }
+::selection { background: #ddd4ff; color: #202747; }
+
+@layer components {
+  .surface { @apply rounded-[28px] border border-ink/10 bg-white shadow-card; }
+  .surface-soft { @apply rounded-[24px] border border-ink/10 bg-white/75; }
+  .field { @apply w-full rounded-2xl border-2 border-ink/10 bg-white px-4 py-3.5 text-ink outline-none transition placeholder:text-muted/60 focus:border-plum focus:ring-4 focus:ring-plum/10; }
+  .label { @apply mb-2 block text-sm font-extrabold tracking-wide text-ink; }
+  .tap-primary { @apply inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 border-[#4933b6] bg-plum px-6 py-3.5 font-extrabold text-white shadow-lift transition hover:bg-[#6041db] active:translate-y-1 active:border-b-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none; }
+  .tap-dark { @apply inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 border-[#11162b] bg-ink px-6 py-3.5 font-extrabold text-white transition hover:bg-[#30395f] active:translate-y-1 active:border-b-0 disabled:cursor-not-allowed disabled:opacity-50; }
+  .tap-light { @apply inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 border-[#d8d7df] bg-white px-5 py-3 font-extrabold text-ink transition hover:bg-paper active:translate-y-1 active:border-b-0 disabled:cursor-not-allowed disabled:opacity-50; }
+  .eyebrow { @apply text-xs font-black uppercase tracking-[0.22em] text-plum; }
+}
+
+.dot-grid { background-image: radial-gradient(#d7d3e5 1.2px, transparent 1.2px); background-size: 24px 24px; }
+.hero-glow { background: radial-gradient(circle at 50% 40%, rgba(182, 157, 255, .22), transparent 55%); }
+.float-slow { animation: float-slow 5s ease-in-out infinite; }
+.float-slower { animation: float-slow 6.5s ease-in-out infinite 1s; }
+.enter-up { animation: enter-up .5s cubic-bezier(.2,.8,.2,1) both; }
+.pulse-gentle { animation: pulse-gentle 2.5s ease-in-out infinite; }
+.question-prose { line-height: 1.65; overflow-wrap: anywhere; }
+.question-prose > :first-child { margin-top: 0; }
+.question-prose > :last-child { margin-bottom: 0; }
+.question-prose p { margin: .7em 0; white-space: pre-wrap; }
+.question-prose h1, .question-prose h2, .question-prose h3 { margin: 1em 0 .45em; font-weight: 900; line-height: 1.25; }
+.question-prose h1 { font-size: 1.4em; }
+.question-prose h2 { font-size: 1.25em; }
+.question-prose h3 { font-size: 1.12em; }
+.question-prose ul, .question-prose ol { margin: .7em 0; padding-left: 1.4em; }
+.question-prose ul { list-style: disc; }
+.question-prose ol { list-style: decimal; }
+.question-prose li { padding-left: .2em; margin: .25em 0; }
+.question-prose blockquote { margin: 1em 0; border-left: 4px solid #7052e6; padding: .2em 0 .2em 1em; color: #4e5874; background: #f5f2ff; }
+.question-prose strong { font-weight: 900; }
+.question-prose a { color: #6545d6; text-decoration: underline; text-underline-offset: 2px; }
+.question-prose img { max-width: 100%; height: auto; border-radius: 14px; margin: .8em 0; }
+.question-prose table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 1em 0; font-size: .9em; }
+.question-prose th, .question-prose td { border: 1px solid #cfd2dd; padding: .45em .65em; text-align: left; }
+.question-prose th { background: #f1effb; font-weight: 900; }
+.question-prose code { border-radius: 4px; background: #eee8ff; padding: .1em .25em; font-size: .9em; }
+.question-prose pre { overflow-x: auto; border-radius: 12px; background: #202747; color: white; padding: 1em; }
+.question-prose pre code { background: transparent; padding: 0; }
+.question-prose-compact { line-height: 1.4; }
+.question-prose-compact p { margin: 0; }
+@keyframes float-slow { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-13px) rotate(2deg); } }
+@keyframes enter-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pulse-gentle { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
